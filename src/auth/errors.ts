@@ -7,6 +7,7 @@ export type AuthErrorCode =
   | 'email_taken'
   | 'username_taken'
   | 'invalid_username'
+  | 'invalid_email'
   | 'weak_password'
   | 'rate_limited'
   | 'network'
@@ -23,6 +24,18 @@ export class AuthError extends Error {
     this.name = 'AuthError';
     this.code = code;
     if (field !== undefined) this.field = field;
+  }
+}
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(code: string, message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
   }
 }
 
@@ -63,6 +76,35 @@ export function isNetworkError(error: unknown): boolean {
 export function mapAuthError(error: unknown): AuthError {
   const message = getErrorMessage(error).toLowerCase();
   const status = getErrorStatus(error);
+
+  if (error instanceof AuthError) return error;
+
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case 'invalid_credentials':
+      case 'email_not_confirmed':
+      case 'email_taken':
+      case 'username_taken':
+      case 'invalid_username':
+      case 'invalid_email':
+      case 'weak_password':
+      case 'rate_limited':
+      case 'network':
+        return new AuthError(
+          error.code,
+          error.message,
+          error.code === 'email_taken' || error.code === 'invalid_email'
+            ? 'email'
+            : error.code === 'username_taken' || error.code === 'invalid_username'
+              ? 'username'
+              : error.code === 'weak_password'
+                ? 'password'
+                : undefined,
+        );
+      default:
+        return new AuthError('unknown', error.message || 'Something went wrong. Please try again.');
+    }
+  }
 
   if (isNetworkError(error)) {
     return new AuthError(

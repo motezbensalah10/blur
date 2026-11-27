@@ -2,6 +2,17 @@
 
 export type BestLaps = Record<string, number>;
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  username: string;
+}
+
+export interface Session {
+  user: AuthUser;
+  access_token: string;
+}
+
 export interface Profile {
   id: string;
   username: string;

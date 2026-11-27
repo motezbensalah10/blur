@@ -1,13 +1,9 @@
-// "Remember me" is implemented as a storage switch. Supabase reads/writes the
-// session through this adapter, so unchecked sessions live only in
-// sessionStorage and disappear when the browser/Electron window closes.
+// "Remember me" controls where the API session token is stored. With the box
+// unchecked the token lives in sessionStorage and disappears when the window closes.
 
 const REMEMBER_KEY = 'tazblur.remember';
-const AUTH_KEYS = [
-  'tazblur.auth',
-  'tazblur.auth-user',
-  'tazblur.auth-code-verifier',
-];
+const TOKEN_KEY = 'tazblur.auth.token';
+const RESET_TOKEN_KEY = 'tazblur.auth.reset';
 
 export interface AuthStorageAdapter {
   getItem(key: string): string | null;
@@ -64,8 +60,38 @@ export const authStorage: AuthStorageAdapter = {
   },
 };
 
-// Remove a session from both storages so switching Remember me cannot
-// resurrect an old login.
+export function getStoredToken(): string | null {
+  return authStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string): void {
+  authStorage.setItem(TOKEN_KEY, token);
+}
+
+export function setResetToken(token: string): void {
+  try {
+    sessionStorage.setItem(RESET_TOKEN_KEY, token);
+  } catch {
+    // Reset links without storage support simply cannot complete.
+  }
+}
+
+export function getResetToken(): string | null {
+  try {
+    return sessionStorage.getItem(RESET_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearResetToken(): void {
+  try {
+    sessionStorage.removeItem(RESET_TOKEN_KEY);
+  } catch {
+    // Ignore.
+  }
+}
+
 export function clearStoredSession(): void {
-  for (const key of AUTH_KEYS) authStorage.removeItem(key);
+  authStorage.removeItem(TOKEN_KEY);
 }

@@ -1,10 +1,10 @@
-import type { Session, User } from '@supabase/supabase-js';
+import { isAccountsEnabled } from '../auth/apiClient';
 import * as authService from '../auth/authService';
+import { clearResetToken } from '../auth/authStorage';
 import { getErrorMessage } from '../auth/errors';
 import * as guestStore from '../auth/guestStore';
 import * as profileService from '../auth/profileService';
-import { isSupabaseConfigured } from '../auth/supabaseClient';
-import type { GuestProfile, Profile } from '../auth/types';
+import type { AuthUser, GuestProfile, Profile, Session } from '../auth/types';
 import type { GameSettings, QualityLevel } from '../config/types';
 import type { Game } from '../core/Game';
 import { LoginScreen } from '../ui/LoginScreen';
@@ -16,7 +16,8 @@ type Screen = 'boot' | 'login' | 'menu' | 'reset' | 'merge' | 'game';
 
 interface AuthUrlInfo {
   error?: string;
-  recovery: boolean;
+  confirmed: boolean;
+  resetToken?: string;
 }
 
 export class App {
@@ -28,14 +29,12 @@ export class App {
   private reset: ResetPasswordScreen | null = null;
   private merge: MergePrompt | null = null;
 
-  private unsubscribeAuth: (() => void) | null = null;
-  private currentUser: User | null = null;
+  private currentUser: AuthUser | null = null;
   private profile: Profile | null = null;
   private guest: GuestProfile | null = null;
   private settings: GameSettings = profileService.resolveSettings(undefined);
   private username = '';
   private isGuest = false;
-  private recoveryMode = false;
   private enteringUserId: string | null = null;
   private signingOut = false;
 
@@ -44,20 +43,17 @@ export class App {
   }
 
   async init(): Promise<void> {
-    if (!isSupabaseConfigured) {
-      console.info(
-        '[TazBlur] Supabase is not configured; starting in local guest mode.',
-      );
+    const urlInfo = readAuthUrl();
+
+    if (!isAccountsEnabled) {
+      console.info('[TazBlur] Online accounts are disabled; starting in local guest mode.');
       this.enterGuest();
       cleanAuthUrl();
       return;
     }
 
-    this.unsubscribeAuth = authService.onAuthStateChange((event, session) => {
-      void this.handleAuthEvent(event, session);
-    });
+    if (urlInfo.resetToken) authService.storeResetToken(urlInfo.resetToken);
 
-    const urlInfo = readAuthUrl();
     let session: Session | null = null;
     let sessionError: string | undefined;
 
@@ -68,90 +64,28 @@ export class App {
       sessionError = 'Could not check your session. Check your connection and try again.';
     }
 
-    if (this.recoveryMode) {
-      cleanAuthUrl();
-      return;
-    }
-
-    if (session?.user) {
-      if (urlInfo.recovery) {
-        this.recoveryMode = true;
-        this.showResetPassword();
-      } else {
-        await this.enterSignedIn(session.user, guestStore.isGuestActive());
-      }
-    } else if (
-      !urlInfo.error &&
-      !urlInfo.recovery &&
-      guestStore.isGuestActive()
-    ) {
+    if (urlInfo.error) {
+      this.showLogin(undefined, urlInfo.error);
+    } else if (urlInfo.confirmed) {
+      this.showLogin('Email confirmed. Sign in to continue.');
+    } else if (urlInfo.resetToken) {
+      this.showResetPassword();
+    } else if (session?.user) {
+      await this.enterSignedIn(session.user, guestStore.isGuestActive());
+    } else if (guestStore.isGuestActive()) {
       this.enterGuest();
     } else {
-      const error =
-        urlInfo.error ??
-        sessionError ??
-        (urlInfo.recovery
-          ? 'This reset link is invalid or has expired. Request a new one.'
-          : undefined);
-      this.showLogin(undefined, error);
+      this.showLogin(undefined, sessionError);
     }
 
     cleanAuthUrl();
   }
 
   dispose(): void {
-    this.unsubscribeAuth?.();
-    this.unsubscribeAuth = null;
     this.destroyScreens();
   }
 
-  private async handleAuthEvent(
-    event: string,
-    session: Session | null,
-  ): Promise<void> {
-    if (event === 'PASSWORD_RECOVERY') {
-      this.recoveryMode = true;
-      this.showResetPassword();
-      return;
-    }
-
-    if (event === 'SIGNED_IN' && session?.user) {
-      if (this.recoveryMode || this.signingOut) return;
-      if (
-        this.screen === 'login' ||
-        this.screen === 'reset' ||
-        this.screen === 'merge'
-      ) {
-        return;
-      }
-      if (
-        this.currentUser?.id === session.user.id &&
-        (this.screen === 'menu' || this.screen === 'game')
-      ) {
-        return;
-      }
-      await this.enterSignedIn(session.user, false);
-      return;
-    }
-
-    if (event === 'SIGNED_OUT') {
-      if (this.signingOut) return;
-
-      if (this.screen === 'game') {
-        window.location.reload();
-        return;
-      }
-
-      if (this.screen === 'menu') {
-        this.currentUser = null;
-        this.profile = null;
-        this.isGuest = false;
-        this.showLogin(undefined, 'Your session expired. Please sign in again.');
-      }
-    }
-  }
-
-  private async enterSignedIn(user: User, promptMerge: boolean): Promise<void> {
+  private async enterSignedIn(user: AuthUser, promptMerge: boolean): Promise<void> {
     if (this.enteringUserId === user.id) return;
     if (
       this.currentUser?.id === user.id &&
@@ -256,12 +190,10 @@ export class App {
 
     this.reset = new ResetPasswordScreen({
       onDone: async (message) => {
-        this.recoveryMode = false;
         await this.finishRecovery();
         this.showLogin(message);
       },
       onCancel: async () => {
-        this.recoveryMode = false;
         await this.finishRecovery();
         this.showLogin();
       },
@@ -303,6 +235,7 @@ export class App {
       console.warn('[TazBlur] Could not close recovery session:', error);
     }
 
+    clearResetToken();
     this.currentUser = null;
     this.profile = null;
     this.isGuest = false;
@@ -450,10 +383,12 @@ function readAuthUrl(): AuthUrlInfo {
   const description = read('error_description');
   const code = read('error');
   const error = description && description.length > 0 ? description : code;
+  const token = read('token') ?? read('access_token');
 
   return {
     error: error && error.length > 0 ? error : undefined,
-    recovery: read('type') === 'recovery',
+    confirmed: read('confirmed') === '1',
+    resetToken: token && token.length > 0 ? token : undefined,
   };
 }
 

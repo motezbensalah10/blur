@@ -1,6 +1,6 @@
-import type { User } from '@supabase/supabase-js';
 import settingsJson from '../config/settings.json';
 import type { GameSettings, QualityLevel } from '../config/types';
+import { apiRequest } from './apiClient';
 import { AuthError, isNetworkError } from './errors';
 import {
   isRecord,
@@ -9,8 +9,7 @@ import {
   normalizeStringArray,
   unionStrings,
 } from './profileUtils';
-import { getSupabase } from './supabaseClient';
-import type { GuestProfile, Profile, ProfilePatch, SaveResult } from './types';
+import type { AuthUser, GuestProfile, Profile, ProfilePatch, SaveResult } from './types';
 
 const DEFAULT_SETTINGS = settingsJson as GameSettings;
 const CACHE_PREFIX = 'tazblur.profile.';
@@ -20,8 +19,6 @@ export function isQuality(value: unknown): value is QualityLevel {
   return value === 'low' || value === 'medium' || value === 'high';
 }
 
-// Turn the JSONB snapshot into a complete, typed GameSettings object. The
-// current UI only exposes graphics quality, but the full snapshot is stored.
 export function resolveSettings(stored: unknown): GameSettings {
   const base = structuredClone(DEFAULT_SETTINGS);
 
@@ -32,27 +29,14 @@ export function resolveSettings(stored: unknown): GameSettings {
   return base;
 }
 
-export async function loadProfile(user: User): Promise<Profile> {
-  const fallback = { id: user.id, username: deriveUsername(user) };
+export async function loadProfile(user: AuthUser): Promise<Profile> {
+  const fallback = { id: user.id, username: user.username };
 
   try {
-    const { data, error } = await getSupabase()
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (error) throw error;
-
-    if (data) {
-      const profile = normalizeProfile(data, fallback);
-      writeCache(profile);
-      return profile;
-    }
-
-    const created = await createProfile(user, fallback);
-    writeCache(created);
-    return created;
+    const data = await apiRequest<{ profile: unknown }>('/profile');
+    const profile = normalizeProfile(data.profile, fallback);
+    writeCache(profile);
+    return profile;
   } catch (error) {
     const cached = readCache(user.id);
     if (cached) return cached;
@@ -74,26 +58,18 @@ export async function saveProfile(
   const cached =
     readCache(userId) ?? emptyProfile({ id: userId, username: 'PLAYER' });
 
-  // Combine any offline changes with this new patch before sending, so the
-  // server never receives an older snapshot.
   const queued = takeQueuedPatch(userId);
   const combined = queued ? mergePatch(queued, patch) : patch;
   const merged = applyPatch(cached, combined);
   writeCache(merged);
 
   try {
-    const { data, error } = await getSupabase()
-      .from('profiles')
-      .update(combined)
-      .eq('id', userId)
-      .select('*')
-      .maybeSingle();
+    const data = await apiRequest<{ profile: unknown }>('/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(combined),
+    });
 
-    if (error) throw error;
-
-    const profile = data
-      ? normalizeProfile(data, { id: userId, username: merged.username })
-      : merged;
+    const profile = normalizeProfile(data.profile, { id: userId, username: merged.username });
     writeCache(profile);
     return { profile, synced: true };
   } catch (error) {
@@ -105,15 +81,16 @@ export async function saveProfile(
   }
 }
 
-// Retry queued writes. Called after login and when the browser goes online.
 export async function flushPendingSaves(userId: string): Promise<boolean> {
   const outbox = readOutbox();
   const patch = outbox[userId];
   if (!patch) return true;
 
   try {
-    const { error } = await getSupabase().from('profiles').update(patch).eq('id', userId);
-    if (error) throw error;
+    await apiRequest('/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
 
     delete outbox[userId];
     writeOutbox(outbox);
@@ -130,40 +107,11 @@ export function mergeGuestIntoProfile(
   const best_laps = mergeBestLaps(profile.best_laps, guest.best_laps);
   const unlocked_cars = unionStrings(profile.unlocked_cars, guest.unlocked_cars);
 
-  // A new account has no quality yet, so keep the guest's choice. Once the
-  // account has its own settings, the account wins.
   const settings = readQuality(profile.settings)
     ? profile.settings
     : resolveSettings(guest.settings);
 
   return { best_laps, unlocked_cars, settings };
-}
-
-async function createProfile(
-  user: User,
-  fallback: { id: string; username: string },
-): Promise<Profile> {
-  let lastError: unknown = null;
-
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const username = attempt === 0 ? fallback.username : withSuffix(fallback.username, attempt);
-
-    const { data, error } = await getSupabase()
-      .from('profiles')
-      .insert({ id: user.id, username })
-      .select('*')
-      .single();
-
-    if (!error && data) {
-      return normalizeProfile(data, { id: user.id, username });
-    }
-
-    lastError = error;
-    if (!isUniqueViolation(error)) break;
-  }
-
-  if (isNetworkError(lastError)) return emptyProfile(fallback);
-  throw new AuthError('unknown', 'Could not create your profile. Please try again.');
 }
 
 function normalizeProfile(
@@ -302,40 +250,4 @@ function readQuality(settings: unknown): QualityLevel | null {
     return settings.graphics.quality;
   }
   return null;
-}
-
-function deriveUsername(user: User): string {
-  const metadata = user.user_metadata as Record<string, unknown> | null | undefined;
-  const candidate =
-    metadata && typeof metadata.username === 'string' ? metadata.username : '';
-
-  if (isValidUsername(candidate)) return candidate;
-
-  const emailPrefix = (user.email ?? 'player').split('@')[0] ?? 'player';
-  const sanitized = sanitizeUsername(emailPrefix);
-  return sanitized.length >= 3 ? sanitized : `player_${user.id.slice(0, 6)}`;
-}
-
-function sanitizeUsername(raw: string): string {
-  const cleaned = raw.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 16);
-  return cleaned.length >= 3 ? cleaned : 'player';
-}
-
-function withSuffix(base: string, attempt: number): string {
-  const suffix = attempt.toString(36);
-  const room = Math.max(3, 16 - suffix.length - 1);
-  return `${base.slice(0, room)}_${suffix}`;
-}
-
-function isValidUsername(value: string): boolean {
-  return /^[A-Za-z0-9_]{3,16}$/.test(value);
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!isRecord(error)) return false;
-  if (error.code === '23505') return true;
-  return (
-    typeof error.message === 'string' &&
-    error.message.toLowerCase().includes('duplicate key')
-  );
 }

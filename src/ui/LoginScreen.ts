@@ -1,8 +1,7 @@
-import type { User } from '@supabase/supabase-js';
 import * as authService from '../auth/authService';
 import { setRemember } from '../auth/authStorage';
 import { AuthError, type AuthField } from '../auth/errors';
-import { isGoogleAuthEnabled } from '../auth/supabaseClient';
+import type { AuthUser } from '../auth/types';
 import { MenuGamepad } from './MenuGamepad';
 
 type Mode = 'signin' | 'signup' | 'forgot';
@@ -12,7 +11,7 @@ export interface LoginScreenOptions {
   initialTab?: Mode;
   message?: string;
   error?: string;
-  onSignedIn: (user: User) => void | Promise<void>;
+  onSignedIn: (user: AuthUser) => void | Promise<void>;
   onGuest: () => void;
 }
 
@@ -107,8 +106,6 @@ const LOGIN_MARKUP = `
         </div>
       </form>
 
-      <div class="auth-divider" data-google-divider hidden><span>OR</span></div>
-      <button class="auth-google" type="button" data-google hidden>Continue with Google</button>
       <button class="auth-guest" type="button" data-guest>PLAY AS GUEST</button>
       <p class="auth-fineprint">Guest progress stays on this PC until you create an account.</p>
     </section>
@@ -138,8 +135,6 @@ export class LoginScreen {
   private readonly resendButton: HTMLButtonElement;
   private readonly forgotButton: HTMLButtonElement;
   private readonly backButton: HTMLButtonElement;
-  private readonly googleButton: HTMLButtonElement;
-  private readonly googleDivider: HTMLElement;
   private readonly guestButton: HTMLButtonElement;
 
   private mode: Mode;
@@ -177,8 +172,6 @@ export class LoginScreen {
     this.resendButton = this.require<HTMLButtonElement>('[data-action="resend"]');
     this.forgotButton = this.require<HTMLButtonElement>('[data-action="forgot"]');
     this.backButton = this.require<HTMLButtonElement>('[data-action="back"]');
-    this.googleButton = this.require<HTMLButtonElement>('[data-google]');
-    this.googleDivider = this.require<HTMLElement>('[data-google-divider]');
     this.guestButton = this.require<HTMLButtonElement>('[data-guest]');
 
     this.bindEvents();
@@ -244,10 +237,6 @@ export class LoginScreen {
       if (!this.pending) this.options.onGuest();
     });
 
-    this.googleButton.addEventListener('click', () => {
-      if (!this.pending) void this.handleGoogle();
-    });
-
     this.resendButton.addEventListener('click', () => {
       if (!this.pending) void this.handleResend();
     });
@@ -277,10 +266,6 @@ export class LoginScreen {
     this.rememberField.hidden = !isSignIn;
     this.forgotButton.hidden = !isSignIn;
     this.backButton.hidden = !isForgot;
-
-    const showGoogle = isGoogleAuthEnabled && !isForgot;
-    this.googleButton.hidden = !showGoogle;
-    this.googleDivider.hidden = !showGoogle;
 
     this.passwordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
 
@@ -435,16 +420,6 @@ export class LoginScreen {
     }
   }
 
-  private async handleGoogle(): Promise<void> {
-    this.setPending(true);
-    try {
-      await authService.signInWithGoogle();
-    } catch (error) {
-      this.handleAuthError(error, false);
-      this.setPending(false);
-    }
-  }
-
   private handleAuthError(error: unknown, countFailure: boolean): void {
     const authError =
       error instanceof AuthError
@@ -514,7 +489,6 @@ export class LoginScreen {
       pending || (this.mode === 'signin' && this.cooldownRemaining() > 0);
     this.submitButton.textContent = pending ? 'PLEASE WAIT…' : this.submitLabel();
     this.guestButton.disabled = pending;
-    this.googleButton.disabled = pending;
     this.form.setAttribute('aria-busy', String(pending));
     this.root.classList.toggle('is-pending', pending);
   }

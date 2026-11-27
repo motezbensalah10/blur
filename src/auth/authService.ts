@@ -1,25 +1,39 @@
-import type { Session, User } from '@supabase/supabase-js';
-import { clearStoredSession } from './authStorage';
-import { AuthError, getErrorMessage, isNetworkError, mapAuthError } from './errors';
-import { getSupabase, isGoogleAuthEnabled } from './supabaseClient';
+import { apiRequest } from './apiClient';
+import {
+  clearResetToken,
+  clearStoredSession,
+  getResetToken,
+  getStoredToken,
+  setResetToken,
+  setStoredToken,
+} from './authStorage';
+import { ApiError, AuthError, mapAuthError } from './errors';
+import type { AuthUser, Session } from './types';
 
 export interface SignUpResult {
-  user: User;
-  session: Session | null;
+  user: AuthUser;
   needsEmailConfirmation: boolean;
 }
 
 export interface SignInResult {
-  user: User;
+  user: AuthUser;
   session: Session;
 }
 
-// Where Supabase should send the player after confirming email, resetting a
-// password or completing OAuth. In Electron this becomes the deep-link handler.
-export function getAuthRedirectUrl(): string {
-  const { origin, pathname } = window.location;
-  if (origin && origin !== 'null') return `${origin}${pathname}`;
-  return window.location.href.split(/[?#]/)[0] || window.location.href;
+function toUser(value: unknown): AuthUser {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    'email' in value &&
+    'username' in value &&
+    typeof value.id === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.username === 'string'
+  ) {
+    return { id: value.id, email: value.email, username: value.username };
+  }
+  throw new AuthError('unknown', 'Could not read your account. Please try again.');
 }
 
 export async function signUp(
@@ -32,131 +46,119 @@ export async function signUp(
     throw new AuthError('username_taken', 'That username is already taken.', 'username');
   }
 
-  const { data, error } = await getSupabase().auth.signUp({
-    email,
-    password,
-    options: {
-      data: { username },
-      emailRedirectTo: getAuthRedirectUrl(),
-    },
-  });
+  try {
+    const data = await apiRequest<{
+      user: unknown;
+      token?: string;
+      needsEmailConfirmation: boolean;
+    }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, username }),
+    });
 
-  if (error) {
-    const mapped = mapAuthError(error);
-    // The trigger can fail with a generic "Database error saving new user".
-    // Re-check the username so the player still gets a useful message.
-    if (mapped.code === 'unknown') {
-      const stillAvailable = await isUsernameAvailable(username).catch(() => true);
-      if (!stillAvailable) {
-        throw new AuthError('username_taken', 'That username is already taken.', 'username');
-      }
-    }
-    throw mapped;
+    if (typeof data.token === 'string') setStoredToken(data.token);
+
+    return {
+      user: toUser(data.user),
+      needsEmailConfirmation: data.needsEmailConfirmation === true,
+    };
+  } catch (error) {
+    throw mapAuthError(error);
   }
-
-  if (!data.user) {
-    throw new AuthError('unknown', 'Could not create your account. Please try again.');
-  }
-
-  // Supabase returns a user with an empty identities array when the email is
-  // already registered (and email confirmation is enabled).
-  if (data.user.identities && data.user.identities.length === 0) {
-    throw new AuthError(
-      'email_taken',
-      'An account with this email already exists. Sign in instead.',
-      'email',
-    );
-  }
-
-  return {
-    user: data.user,
-    session: data.session,
-    needsEmailConfirmation: data.session === null,
-  };
 }
 
 export async function signIn(email: string, password: string): Promise<SignInResult> {
-  const { data, error } = await getSupabase().auth.signInWithPassword({ email, password });
-  if (error) throw mapAuthError(error);
-  if (!data.user || !data.session) {
-    throw new AuthError('unknown', 'Could not sign in. Please try again.');
+  try {
+    const data = await apiRequest<{ user: unknown; token: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+
+    setStoredToken(data.token);
+
+    return {
+      user: toUser(data.user),
+      session: { user: toUser(data.user), access_token: data.token },
+    };
+  } catch (error) {
+    throw mapAuthError(error);
   }
-  return { user: data.user, session: data.session };
 }
 
 export async function signOut(): Promise<void> {
   try {
-    const { error } = await getSupabase().auth.signOut();
-    if (error && !isNetworkError(error)) throw mapAuthError(error);
+    await apiRequest('/auth/logout', { method: 'POST' });
+  } catch {
+    // Clear the local token even when the server is unreachable.
   } finally {
-    // Even if the network is down, clear the local session so the player is
-    // really signed out on this PC.
     clearStoredSession();
+    clearResetToken();
   }
 }
 
 export async function resetPassword(email: string): Promise<void> {
-  const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
-    redirectTo: getAuthRedirectUrl(),
-  });
-  if (error) throw mapAuthError(error);
+  try {
+    await apiRequest('/auth/forgot', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  } catch (error) {
+    throw mapAuthError(error);
+  }
 }
 
 export async function updatePassword(password: string): Promise<void> {
-  const { error } = await getSupabase().auth.updateUser({ password });
-  if (error) throw mapAuthError(error);
+  const token = getResetToken();
+  if (!token) {
+    throw new AuthError('unknown', 'This reset link is invalid or has expired. Request a new one.');
+  }
+
+  try {
+    await apiRequest('/auth/reset', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    });
+    clearResetToken();
+  } catch (error) {
+    throw mapAuthError(error);
+  }
 }
 
 export async function resendConfirmation(email: string): Promise<void> {
-  const { error } = await getSupabase().auth.resend({
-    type: 'signup',
-    email,
-    options: { emailRedirectTo: getAuthRedirectUrl() },
-  });
-  if (error) throw mapAuthError(error);
+  try {
+    await apiRequest('/auth/resend', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  } catch (error) {
+    throw mapAuthError(error);
+  }
 }
 
 export async function getSession(): Promise<Session | null> {
-  const { data, error } = await getSupabase().auth.getSession();
-  if (error) throw mapAuthError(error);
-  return data.session;
-}
+  const token = getStoredToken();
+  if (!token) return null;
 
-export function onAuthStateChange(
-  callback: (event: string, session: Session | null) => void,
-): () => void {
-  const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
-    callback(event, session);
-  });
-  return () => data.subscription.unsubscribe();
+  try {
+    const data = await apiRequest<{ user: unknown }>('/auth/me');
+    return { user: toUser(data.user), access_token: token };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw mapAuthError(error);
+  }
 }
 
 export async function isUsernameAvailable(username: string): Promise<boolean> {
-  const { data, error } = await getSupabase().rpc('username_available', {
-    candidate: username,
-  });
-
-  if (error) {
-    const message = getErrorMessage(error).toLowerCase();
-    // Older projects may not have run the RPC yet. Let the DB trigger enforce
-    // uniqueness instead of blocking sign-up.
-    if (message.includes('could not find the function') || message.includes('does not exist')) {
-      return true;
-    }
-    throw mapAuthError(error);
+  try {
+    const data = await apiRequest<{ available: boolean }>(
+      `/auth/username-available?username=${encodeURIComponent(username)}`,
+    );
+    return data.available === true;
+  } catch {
+    return true;
   }
-
-  return data === true;
 }
 
-export async function signInWithGoogle(): Promise<void> {
-  if (!isGoogleAuthEnabled) {
-    throw new AuthError('unknown', 'Google sign-in is not enabled for this build.');
-  }
-
-  const { error } = await getSupabase().auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: getAuthRedirectUrl() },
-  });
-  if (error) throw mapAuthError(error);
+export function storeResetToken(token: string): void {
+  setResetToken(token);
 }
