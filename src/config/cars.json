@@ -1,0 +1,56 @@
+{
+  "cars": [
+    {
+      "id": "comet",
+      "name": "Comet GT",
+      "description": "Balanced all-rounder. A safe first pick.",
+      "speedMultiplier": 1.0,
+      "accelerationMultiplier": 1.0,
+      "gripMultiplier": 1.0,
+      "mass": 1200,
+      "health": 100,
+      "bodyColor": "#151821",
+      "accentColor": "#0a0b10",
+      "neonColor": "#8b3dff"
+    },
+    {
+      "id": "boulder",
+      "name": "Boulder V8",
+      "description": "Heavy and tough, slightly slower.",
+      "speedMultiplier": 0.95,
+      "accelerationMultiplier": 0.9,
+      "gripMultiplier": 0.95,
+      "mass": 1500,
+      "health": 130,
+      "bodyColor": "#2a9d8f",
+      "accentColor": "#14213d",
+      "neonColor": "#2ee6c5"
+    },
+    {
+      "id": "wisp",
+      "name": "Wisp R",
+      "description": "Light and agile, but fragile.",
+      "speedMultiplier": 0.97,
+      "accelerationMultiplier": 1.12,
+      "gripMultiplier": 1.12,
+      "mass": 950,
+      "health": 80,
+      "bodyColor": "#f4a261",
+      "accentColor": "#264653",
+      "neonColor": "#ffb347"
+    },
+    {
+      "id": "vanta",
+      "name": "Vanta X",
+      "description": "Top-speed monster with heavy handling.",
+      "speedMultiplier": 1.1,
+      "accelerationMultiplier": 0.92,
+      "gripMultiplier": 0.9,
+      "mass": 1350,
+      "health": 90,
+      "bodyColor": "#6a4c93",
+      "accentColor": "#101014",
+      "neonColor": "#b06bff"
+    }
+  ]
+}

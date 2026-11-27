@@ -1,0 +1,21 @@
+{
+  "engineAcceleration": 14.0,
+  "reverseAcceleration": 8.0,
+  "brakeDeceleration": 26.0,
+  "maxSpeed": 46.0,
+  "maxReverseSpeed": 12.0,
+  "coastDeceleration": 3.5,
+  "overSpeedDecay": 10.0,
+  "steerResponse": 9.0,
+  "maxYawRate": 1.9,
+  "steerFullSpeed": 12.0,
+  "highSpeedSteerReduction": 0.45,
+  "grip": 9.0,
+  "handbrakeGrip": 1.8,
+  "handbrakeYawBoost": 1.35,
+  "nitroAccelerationMultiplier": 1.8,
+  "nitroMaxSpeedMultiplier": 1.28,
+  "nitroDrainPerSecond": 0.35,
+  "nitroRegenPerSecond": 0.12,
+  "nitroActivationThreshold": 0.05
+}

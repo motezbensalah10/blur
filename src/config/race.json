@@ -1,0 +1,15 @@
+{
+  "totalLaps": 3,
+  "checkpointCount": 24,
+  "countdownSeconds": 3,
+  "goFlashSeconds": 0.9,
+  "checkpointGateMargin": 2,
+  "wrongWayDotThreshold": -0.25,
+  "wrongWayGraceSeconds": 1.2,
+  "offTrackShoulderFraction": 0.55,
+  "offTrackGraceSeconds": 3,
+  "stuckSpeedThreshold": 1,
+  "stuckGraceSeconds": 4,
+  "respawnHeight": 0.55,
+  "respawnCooldownSeconds": 1.5
+}

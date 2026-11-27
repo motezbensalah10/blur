@@ -1,0 +1,44 @@
+{
+  "camera": {
+    "baseFov": 66,
+    "maxFov": 84,
+    "nitroFovBoost": 6,
+    "fovLerp": 4.5,
+    "chaseDistance": 6.2,
+    "chaseHeight": 2.45,
+    "lookAhead": 6.8,
+    "lookHeight": 1.05,
+    "positionLerp": 8.0,
+    "lookLerp": 14.0
+  },
+  "graphics": {
+    "quality": "high",
+    "presets": {
+      "low": {
+        "pixelRatioCap": 1,
+        "shadowMapSize": 512,
+        "shadows": false,
+        "antialias": false,
+        "bloom": false
+      },
+      "medium": {
+        "pixelRatioCap": 1.5,
+        "shadowMapSize": 1024,
+        "shadows": true,
+        "antialias": true,
+        "bloom": true
+      },
+      "high": {
+        "pixelRatioCap": 2,
+        "shadowMapSize": 2048,
+        "shadows": true,
+        "antialias": true,
+        "bloom": true
+      }
+    }
+  },
+  "physics": {
+    "fixedTimestep": 0.0166666667,
+    "maxSubSteps": 5
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "rivals": [
+    {
+      "id": "rival-easy",
+      "name": "Rivet",
+      "skill": "easy",
+      "bodyColor": "#ff4d4d",
+      "accentColor": "#1a0708",
+      "neonColor": "#ff2d55"
+    },
+    {
+      "id": "rival-normal",
+      "name": "Kite",
+      "skill": "normal",
+      "bodyColor": "#ffd166",
+      "accentColor": "#1a1404",
+      "neonColor": "#ffb300"
+    },
+    {
+      "id": "rival-hard",
+      "name": "Vex",
+      "skill": "hard",
+      "bodyColor": "#b06bff",
+      "accentColor": "#12061f",
+      "neonColor": "#9b2dff"
+    },
+    {
+      "id": "rival-torque",
+      "name": "Torque",
+      "skill": "normal",
+      "bodyColor": "#ff7a1a",
+      "accentColor": "#1c0c02",
+      "neonColor": "#ff6a00"
+    },
+    {
+      "id": "rival-marrow",
+      "name": "Marrow",
+      "skill": "hard",
+      "bodyColor": "#2ee6c5",
+      "accentColor": "#04140f",
+      "neonColor": "#00ffd0"
+    },
+    {
+      "id": "rival-sable",
+      "name": "Sable",
+      "skill": "easy",
+      "bodyColor": "#dfe8ee",
+      "accentColor": "#10141a",
+      "neonColor": "#8fd8ff"
+    },
+    {
+      "id": "rival-rush",
+      "name": "Rush",
+      "skill": "normal",
+      "bodyColor": "#3d7bff",
+      "accentColor": "#061027",
+      "neonColor": "#2f6bff"
+    }
+  ],
+  "skills": {
+    "easy": {
+      "label": "Easy",
+      "speedFactor": 0.82,
+      "cornerBrakePenalty": 0.55,
+      "accelResponse": 0.7,
+      "steerGain": 1.4,
+      "lookAheadBase": 9,
+      "lookAheadPerSpeed": 0.22,
+      "brakeMargin": 5,
+      "laneBias": 1.6,
+      "rubberBandMin": 0.93,
+      "rubberBandMax": 1.1
+    },
+    "normal": {
+      "label": "Normal",
+      "speedFactor": 0.9,
+      "cornerBrakePenalty": 0.45,
+      "accelResponse": 0.85,
+      "steerGain": 1.8,
+      "lookAheadBase": 11,
+      "lookAheadPerSpeed": 0.26,
+      "brakeMargin": 4,
+      "laneBias": -1.4,
+      "rubberBandMin": 0.9,
+      "rubberBandMax": 1.12
+    },
+    "hard": {
+      "label": "Hard",
+      "speedFactor": 0.97,
+      "cornerBrakePenalty": 0.36,
+      "accelResponse": 1,
+      "steerGain": 2.1,
+      "lookAheadBase": 13,
+      "lookAheadPerSpeed": 0.3,
+      "brakeMargin": 3,
+      "laneBias": 0,
+      "rubberBandMin": 0.88,
+      "rubberBandMax": 1.14
+    }
+  }
+}

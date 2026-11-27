@@ -1,0 +1,23 @@
+{
+  "colliderHalfWidth": 0.9,
+  "colliderHalfHeight": 0.35,
+  "colliderHalfLength": 2.0,
+  "bodyWidth": 1.9,
+  "bodyHeight": 0.5,
+  "bodyLength": 4.2,
+  "bodyCenterY": 0.1,
+  "cabinWidth": 1.5,
+  "cabinHeight": 0.42,
+  "cabinLength": 1.9,
+  "cabinCenterY": 0.45,
+  "cabinOffsetZ": -0.25,
+  "wheelRadius": 0.36,
+  "wheelWidth": 0.28,
+  "wheelHalfTrack": 0.95,
+  "wheelHalfBase": 1.35,
+  "wheelCenterY": 0.01,
+  "spawnHeight": 0.5,
+  "leanFactor": 0.09,
+  "leanResponse": 8.0,
+  "maxVisualSteer": 0.5
+}

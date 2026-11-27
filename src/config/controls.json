@@ -1,0 +1,21 @@
+{
+  "keyboard": {
+    "throttle": ["KeyW", "ArrowUp"],
+    "brake": ["KeyS", "ArrowDown"],
+    "steerLeft": ["KeyA", "ArrowLeft"],
+    "steerRight": ["KeyD", "ArrowRight"],
+    "handbrake": ["Space"],
+    "nitro": ["ShiftLeft", "ShiftRight"],
+    "pause": ["Escape", "KeyP"],
+    "restart": ["KeyR"]
+  },
+  "gamepad": {
+    "deadzone": 0.15,
+    "steerAxis": 0,
+    "throttleButton": 7,
+    "brakeButton": 6,
+    "handbrakeButton": 0,
+    "nitroButton": 1,
+    "pauseButton": 9
+  }
+}

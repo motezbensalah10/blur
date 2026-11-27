@@ -1,0 +1,50 @@
+{
+  "tracks": [
+    {
+      "id": "neon-docks",
+      "name": "Neon Docks",
+      "roadWidth": 16,
+      "shoulderWidth": 2,
+      "wallHeight": 0.9,
+      "wallThickness": 0.5,
+      "wallSpacing": 6,
+      "roadSamples": 600,
+      "colors": {
+        "road": "#5a626c",
+        "shoulder": "#4b525b",
+        "line": "#e8f3ff",
+        "ground": "#0d1118",
+        "wall": "#2a3b36",
+        "wallAccent": "#2b8f6a",
+        "neonPrimary": "#36d6ff",
+        "neonSecondary": "#ff7a1a",
+        "building": "#1d2a3a",
+        "buildingLit": "#4b637d",
+        "skyTop": "#0a1a33",
+        "skyBottom": "#7f9db8"
+      },
+      "spawn": {
+        "rows": 4,
+        "columns": 2,
+        "startOffset": 10,
+        "rowSpacing": 8,
+        "columnSpacing": 6.4
+      },
+      "points": [
+        { "x": 0, "z": -90 },
+        { "x": 55, "z": -95 },
+        { "x": 105, "z": -70 },
+        { "x": 130, "z": -20 },
+        { "x": 120, "z": 35 },
+        { "x": 85, "z": 75 },
+        { "x": 35, "z": 90 },
+        { "x": -20, "z": 75 },
+        { "x": -75, "z": 55 },
+        { "x": -115, "z": 10 },
+        { "x": -110, "z": -45 },
+        { "x": -75, "z": -85 },
+        { "x": -35, "z": -95 }
+      ]
+    }
+  ]
+}
